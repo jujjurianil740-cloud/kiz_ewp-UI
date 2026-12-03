@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LE Inspection Automation</title>
+<style>
+  :root {
+    --text: #1f2933; --muted: #5f6b7a; --border: #d9dee5; --soft: #f5f7fa; --head: #eef2f6;
+    --brand: #1f4e79; --brand-soft: #e6eef7;
+    --sev1: #b71c1c; --sev1-bg: #fde7e7;
+    --sev2: #b35400; --sev2-bg: #fff0e0;
+    --sev3: #8a6d00; --sev3-bg: #fff8d6;
+    --ok: #1e6b34; --ok-bg: #e5f4ea;
+    --diff: #fff1b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: var(--text); background: #fff; min-width: 1100px; }
+
+  /* top bar */
+  .topbar { display: flex; align-items: stretch; height: 52px; background: var(--brand); color: #fff; padding: 0 20px; gap: 28px; }
+  .topbar .brand { display: flex; align-items: center; font-weight: bold; font-size: 15px; white-space: nowrap; }
+  .topbar nav { display: flex; align-items: stretch; }
+  .topbar nav button { background: none; border: 0; color: #d6e4f2; font: inherit; padding: 0 14px; cursor: pointer; border-bottom: 3px solid transparent; }
+  .topbar nav button:hover { color: #fff; }
+  .topbar nav button[aria-current="page"] { color: #fff; border-bottom-color: #fff; font-weight: bold; }
+
+  main { padding: 18px 20px 28px; }
+  section.screen { display: none; }
+  section.screen.active { display: block; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 14px; max-width: 980px; line-height: 1.45; }
+
+  /* controls */
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 12px; }
+  .bar label { color: var(--muted); }
+  select { font: inherit; padding: 6px 8px; border: 1px solid #b8c2cc; border-radius: 3px; background: #fff; min-width: 180px; }
+  button.btn { font: inherit; padding: 7px 14px; border: 1px solid #b8c2cc; border-radius: 3px; background: #fff; cursor: pointer; color: var(--text); }
+  button.btn:hover:not(:disabled) { background: var(--soft); }
+  button.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  button.btn.primary:hover:not(:disabled) { background: #173c5e; }
+  button.btn:disabled { color: #9aa5b1; background: #f1f3f5; border-color: #d9dee5; cursor: not-allowed; }
+  button.btn.small { padding: 4px 10px; font-size: 13px; }
+  .spacer { flex: 1; }
+
+  /* messages */
+  .msg { border-radius: 4px; padding: 10px 12px; margin: 0 0 12px; line-height: 1.45; border: 1px solid var(--border); background: var(--soft); }
+  .msg.ok { background: var(--ok-bg); border-color: #b9dcc4; }
+  .msg.warn { background: var(--sev3-bg); border-color: #e8d98a; }
+  .msg.alert { background: var(--sev1-bg); border-color: #efb3b3; }
+  .msg.empty { text-align: center; color: var(--muted); padding: 28px; background: #fff; border-style: dashed; }
+
+  /* badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: bold; white-space: nowrap; }
+  .b-ok { background: var(--ok-bg); color: var(--ok); }
+  .b-warn { background: var(--sev3-bg); color: var(--sev3); }
+  .b-open { background: #eceff3; color: var(--muted); }
+  .b-sev1 { background: var(--sev1-bg); color: var(--sev1); }
+  .b-sev2 { background: var(--sev2-bg); color: var(--sev2); }
+  .b-sev3 { background: var(--sev3-bg); color: var(--sev3); }
+
+  /* KPI cards */
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi { text-align: left; background: #fff; border: 1px solid var(--border); border-left: 5px solid var(--brand); border-radius: 4px; padding: 10px 12px; cursor: pointer; font: inherit; color: var(--text); }
+  .kpi:hover { background: var(--soft); }
+  .kpi .n { font-size: 24px; font-weight: bold; line-height: 1.1; }
+  .kpi .l { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .kpi.sev1 { border-left-color: var(--sev1); } .kpi.sev1 .n { color: var(--sev1); }
+  .kpi.sev2 { border-left-color: var(--sev2); } .kpi.sev2 .n { color: var(--sev2); }
+  .kpi.sev3 { border-left-color: var(--sev3); } .kpi.sev3 .n { color: var(--sev3); }
+  .kpi.repl { border-left-color: var(--sev1); } .kpi.repl .n { color: var(--sev1); }
+  .kpi.inc { border-left-color: var(--sev3); } .kpi.inc .n { color: var(--sev3); }
+  .kpi.all { border-left-color: var(--brand); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 5px; border: 1px solid rgba(0,0,0,.08); }
+
+  /* tables */
+  .table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 4px; background: #fff; }
+  table.grid { border-collapse: separate; border-spacing: 0; width: 100%; }
+  table.grid th, table.grid td { border-bottom: 1px solid var(--border); border-right: 1px solid #eceff3; padding: 7px 9px; text-align: left; vertical-align: top; }
+  table.grid thead th { background: var(--head); font-weight: bold; color: var(--text); position: sticky; top: 0; z-index: 2; border-bottom: 1px solid #c9d1db; }
+  table.grid thead tr.letters th { top: 0; background: #f7f9fb; color: var(--muted); font-weight: normal; text-align: center; font-size: 12px; padding: 3px 6px; }
+  table.grid thead tr.heads th { top: 27px; }
+  table.grid tbody tr:hover td { background: #f3f7fc; }
+  table.grid tbody tr.selected td { background: #e3eefb; }
+  table.grid td.num, table.grid th.num { text-align: center; color: var(--muted); }
+  table.grid td.num { min-width: 40px; }
+  table.grid .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+  table.grid td.differs { background: var(--diff); }
+  table.grid td.calc { color: #2b3642; }
+  table.grid td.right { text-align: right; }
+  .clickable { cursor: pointer; }
+  .stick-left { position: sticky; left: 0; z-index: 1; background: #fff; width: 40px; min-width: 40px; }
+  table.grid thead th.stick-left { z-index: 3; background: var(--head); }
+  table.grid thead tr.letters th.stick-left { background: #f7f9fb; }
+  .sev-cell { font-weight: bold; text-align: center; min-width: 56px; }
+  .sev-cell.s1 { background: var(--sev1-bg); color: var(--sev1); }
+  .sev-cell.s2 { background: var(--sev2-bg); color: var(--sev2); }
+  .sev-cell.s3 { background: var(--sev3-bg); color: var(--sev3); }
+  .sev-cell.zero { color: #9aa5b1; font-weight: normal; background: #fff; }
+  .flag-yes { color: var(--sev1); font-weight: bold; }
+
+  .section-title { font-size: 15px; margin: 18px 0 8px; }
+  .panel { border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; margin-top: 14px; background: #fff; }
+  .panel h2 { font-size: 15px; margin: 0 0 8px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  .tabs button { background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; padding: 8px 16px; cursor: pointer; font: inherit; color: var(--muted); margin-bottom: -1px; }
+  .tabs button[aria-selected="true"] { border-color: var(--border); background: #fff; color: var(--text); font-weight: bold; border-bottom: 1px solid #fff; }
+
+  /* dialog (plain overlay) */
+  .overlay { position: fixed; inset: 0; background: rgba(20,30,40,.35); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .overlay.open { display: flex; }
+  .modal { background: #fff; width: 540px; border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
+  .modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border); font-weight: bold; font-size: 15px; }
+  .modal-body { padding: 14px 18px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 8px; margin-bottom: 8px; }
+  .kv .k { color: var(--muted); }
+  .readonly { background: var(--soft); padding: 2px 6px; border-radius: 3px; }
+  .modal textarea { width: 100%; min-height: 70px; font: inherit; padding: 8px; border: 1px solid #b8c2cc; border-radius: 3px; margin-top: 4px; }
+  .modal-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+  .footer-note { color: var(--muted); font-size: 12px; margin-top: 16px; }
+  .demo { margin-top: 18px; padding-top: 10px; border-top: 1px dashed var(--border); color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">LE Inspection Automation</div>
+  <nav aria-label="Main">
+    <button data-go="overview" aria-current="page">Overview</button>
+    <button data-go="review">Piping Inspection Review</button>
+    <button data-go="results">LE Results</button>
+    <button data-go="output">LE Output and Download</button>
+    <button data-go="consolidated">Consolidated View</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ OVERVIEW ============ -->
+<section class="screen active" id="overview">
+  <h1>Overview</h1>
+  <p class="lead">See where each line stands. Click a number in the cards to list the findings behind it. Click a row in the list to open that line in the review.</p>
+
+  <div class="kpis">
+    <button class="kpi all" data-kpi="all"><div class="n" id="k-all">0</div><div class="l">Findings</div></button>
+    <button class="kpi sev1" data-kpi="sev1"><div class="n" id="k-sev1">0</div><div class="l">Severity 1 (critical)</div></button>
+    <button class="kpi sev2" data-kpi="sev2"><div class="n" id="k-sev2">0</div><div class="l">Severity 2 (high)</div></button>
+    <button class="kpi sev3" data-kpi="sev3"><div class="n" id="k-sev3">0</div><div class="l">Severity 3 (medium)</div></button>
+    <button class="kpi repl" data-kpi="repl"><div class="n" id="k-repl">0</div><div class="l">Replacement required</div></button>
+    <button class="kpi inc" data-kpi="inc"><div class="n" id="k-inc">0</div><div class="l">Lines not yet calculated</div></button>
+  </div>
+
+  <div class="bar">
+    <label for="ov-sub">Subsystem</label>
+    <select id="ov-sub"><option value="all">All subsystems</option><option>SS-01 Process</option><option>SS-02 Utilities</option></select>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>Subsystem</th><th>Line</th>
+          <th class="num">Findings</th>
+          <th class="num">Sev 1</th><th class="num">Sev 2</th><th class="num">Sev 3</th>
+          <th class="num">Replacement required</th>
+          <th>Calculation</th>
+        </tr>
+      </thead>
+      <tbody id="ov-body"></tbody>
+    </table>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--sev1-bg)"></i>Severity 1, critical</span>
+    <span><i style="background:var(--sev2-bg)"></i>Severity 2, high</span>
+    <span><i style="background:var(--sev3-bg)"></i>Severity 3, medium</span>
+    <span><i style="background:var(--ok-bg)"></i>Calculation complete</span>
+    <span><i style="background:var(--sev3-bg)"></i>Calculation not yet run</span>
+  </div>
+
+  <div id="ov-list" class="panel" style="display:none">
+    <div class="bar" style="margin-bottom:8px">
+      <h2 id="ov-list-title" style="margin:0; font-size:15px"></h2>
+      <span class="spacer"></span>
+      <button class="btn small" id="ov-list-close">Close list</button>
+    </div>
+    <div class="table-wrap" style="max-height:300px">
+      <table class="grid">
+        <thead><tr><th>Subsystem</th><th>Line</th><th>TML</th><th>Anomaly code</th><th>Severity</th><th>Replacement</th><th>Status</th></tr></thead>
+        <tbody id="ov-list-body"></tbody>
+      </table>
+    </div>
+    <div class="hint">Click a row to open its line in the Piping Inspection Review.</div>
+  </div>
+</section>
+
+<!-- ============ PIPING INSPECTION REVIEW ============ -->
+<section class="screen" id="review">
+  <h1>Piping Inspection Review</h1>
+  <p class="lead">Check each finding for the selected line. The text is copied from the inspection photos for you. Confirm each finding with its row's Confirm button. Then, on the LE Results screen, confirm each row's LE result. When every row on a line is confirmed in both places, push the line to the Consolidated View from the LE Output and Download screen.</p>
+
+  <div class="bar">
+    <label for="rv-line">Line</label>
+    <select id="rv-line"></select>
+    <span id="rv-calc"></span>
+    <span class="spacer"></span>
+  </div>
+
+  <div id="rv-msg"></div>
+
+  <div class="table-wrap" id="rv-wrap">
+    <table class="grid" id="rv-grid">
+      <thead id="rv-head"></thead>
+      <tbody id="rv-body"></tbody>
+    </table>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--diff)"></i>Photo text differs from the LE value</span>
+    <span><i style="background:#f7f9fb; border-color:#cfd6df"></i>Calculated values (not compared with the photo text)</span>
+  </div>
+
+  <div class="demo">
+    Demo only: <button class="btn small" id="rv-reload">Simulate a data reload for this line</button>
+    clears its confirmations and removes it from the Consolidated View if it was pushed.
+  </div>
+</section>
+
+<!-- ============ LE RESULTS ============ -->
+<section class="screen" id="results">
+  <h1>LE Results</h1>
+  <p class="lead">Only findings approved in the Piping Inspection Review appear here, one row each, in LE Excel column order. The values are read-only. Confirm each row's LE result with its own Confirm button.</p>
+
+  <div class="bar">
+    <label for="res-sub">Subsystem</label>
+    <select id="res-sub"><option value="all">All subsystems</option><option>SS-01 Process</option><option>SS-02 Utilities</option></select>
+    <label for="res-pri">Priority</label>
+    <select id="res-pri"><option value="all">All priorities</option><option>High</option><option>Medium</option><option>Low</option></select>
+  </div>
+  <div id="res-body"></div>
+  <div class="legend">
+    <span><i style="background:var(--ok-bg)"></i>Confirmed</span>
+    <span><i style="background:#eceff3"></i>To confirm</span>
+  </div>
+</section>
+
+<!-- ============ LE OUTPUT AND DOWNLOAD ============ -->
+<section class="screen" id="output">
+  <h1>LE Output and Download</h1>
+  <p class="lead">The same columns as LE Results (A to R). Each line has its own Download, which gives one Excel file for that line in the same layout as the LE sheet you use today. You can download at any time, even before a line is complete. When every row on a line is confirmed in piping and in LE, push it to the Consolidated View from the line's header.</p>
+
+  <div id="out-body"></div>
+  <div class="msg" id="out-msg" style="margin-top:12px">Choose Download on a line to get its file.</div>
+</section>
+
+<!-- ============ CONSOLIDATED VIEW ============ -->
+<section class="screen" id="consolidated">
+  <h1>Consolidated View</h1>
+  <p class="lead">All pushed lines in one place, in the same three views as the consolidated Excel. A line appears here only after you push it. If its data is reloaded, its rows are removed until it is confirmed and pushed again.</p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-cv="tml">TML</button>
+    <button role="tab" aria-selected="false" data-cv="piping">Piping</button>
+    <button role="tab" aria-selected="false" data-cv="valves">Valves</button>
+  </div>
+
+  <div class="bar">
+    <label for="cv-sub">Subsystem</label>
+    <select id="cv-sub"><option value="all">All subsystems</option><option>SS-01 Process</option><option>SS-02 Utilities</option></select>
+    <label for="cv-line">Line</label>
+    <select id="cv-line"><option value="all">All lines</option></select>
+    <span class="spacer"></span>
+    <span id="cv-count" class="badge b-open"></span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="grid">
+      <thead id="cv-head"></thead>
+      <tbody id="cv-body"></tbody>
+    </table>
+  </div>
+  <div id="cv-empty" class="msg empty" style="display:none">No line has been pushed yet. Confirm every finding on a line in the Piping Inspection Review, then push the line.</div>
+</section>
+
+</main>
+
+<!-- Confirm dialog -->
+<div class="overlay" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  <div class="modal">
+    <div class="modal-head" id="dlg-title">Confirm finding</div>
+    <div class="modal-body">
+      <div class="kv"><span class="k">Line</span><span class="readonly" id="dlg-line"></span></div>
+      <div class="kv"><span class="k">TML</span><span class="readonly" id="dlg-tml"></span></div>
+      <div class="kv"><span class="k">Anomaly code</span><span class="readonly" id="dlg-code"></span></div>
+      <div class="kv"><span class="k">Criticality</span><span class="readonly" id="dlg-crit"></span></div>
+      <div class="kv"><span class="k">Recommendation</span><span class="readonly" id="dlg-rec"></span></div>
+      <div class="kv"><span class="k">Confirmed by</span><span>You, recorded automatically</span></div>
+      <div class="kv"><span class="k">Date and time</span><span>Recorded when you confirm</span></div>
+      <div style="margin-top:12px">
+        <label for="dlg-comment" class="k">Comment (optional)</label>
+        <textarea id="dlg-comment" placeholder="Add a note if needed"></textarea>
+      </div>
+      <div class="hint">Values on this screen cannot be edited. A different recommendation is not possible in this version; send a change request instead.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="dlg-cancel">Cancel</button>
+      <button class="btn primary" id="dlg-ok">Confirm finding</button>
+    </div>
+  </div>
+</div>
+
+<!-- Push confirmation -->
+<div class="overlay" id="push-dlg" role="dialog" aria-modal="true" aria-labelledby="push-title">
+  <div class="modal">
+    <div class="modal-head" id="push-title">3. Push to Consolidated View</div>
+    <div class="modal-body">
+      <div class="kv"><span class="k">Line</span><span class="readonly" id="push-line"></span></div>
+      <div class="kv"><span class="k">1. Piping report</span><span id="push-s1"></span></div>
+      <div class="kv"><span class="k">2. LE results</span><span id="push-s2"></span></div>
+      <div class="kv"><span class="k">Findings</span><span id="push-count"></span></div>
+      <div class="hint">Once pushed, this line's rows appear in the Consolidated View. They are removed again if the line's data is reloaded or re-run.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="push-cancel">Cancel</button>
+      <button class="btn primary" id="push-ok">Push line</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Sample data for review only. Values are illustrative. */
+
+const SUBSYSTEM = { 'LN-101': 'SS-01 Process', 'LN-202': 'SS-02 Utilities' };
+const PRIORITY = { 1: 'High', 2: 'Medium', 3: 'Low' };
+
+const LINES = [
+  { id: 'LN-101', calc: true, pushed: false, reportOk: false, leOk: false, findings: [
+    finding('LN-101', 'TML-01', 'CR1', 1, 'Repair', 'CR CAT B', 'SPL-0101-A', 'PH-0412',
+      'CD L2 Ri 2 · CR CAT B Vertical pipe. Moderate corrosion scale. 0.5% breakdown over spool under consideration', 'Yes'),
+    finding('LN-101', 'TML-02', 'CD1', 2, 'Monitor', 'CD1', 'SPL-0101-A', 'PH-0413',
+      'Localised pitting. Monitor at next inspection', 'No'),
+    finding('LN-101', 'TML-03', 'CR1', 3, 'Replace', 'CR CAT C', 'SPL-0101-B', 'PH-0415',
+      'CR CAT C external corrosion. Scale height 4 mm', 'Yes')
+  ]},
+  { id: 'LN-202', calc: false, pushed: false, reportOk: false, leOk: false, findings: [
+    finding('LN-202', 'TML-11', 'L1', 1, 'Monitor', 'L1', 'SPL-0202-A', 'PH-0501',
+      'Lamination noted on photo', 'No')
+  ]}
+];
+
+function finding(line, tml, code, sev, rec, photoLabel, spool, photo, caption, replace) {
+  return {
+    line, tml, code, sev, rec, replace, confirmed: false, by: null, at: null,
+    le: { A: spool, B: photo, C: code, D: PRIORITY[sev], E: tml, F: '6.2', G: '2.1', H: '5.4', I: '0.12', J: '0.8',
+          K: '7', L: '2033', M: replace, N: '12', O: '1.2', P: caption, Q: rec, R: 'Yes' },
+    photo: { A: spool, B: photo, C: photoLabel, E: tml, P: caption }
+  };
+}
+
+const COLS = [
+  ['A', 'Straight spool number', 'text'], ['B', 'Photo number', 'text'], ['C', 'Anomaly type', 'text'], ['D', 'Criticality rating', 'calc'],
+  ['E', 'TML number', 'text'], ['F', 'Minimum measured wall thickness', 'calc'], ['G', 'Max pitting depth', 'calc'], ['H', 'Minimum thickness', 'calc'],
+  ['I', 'Corrosion rate per year', 'calc'], ['J', 'Thickness excluding min required', 'calc'], ['K', 'Expected to sustain (years)', 'calc'],
+  ['L', 'Year of failure', 'calc'], ['M', 'Straight replacement required', 'calc'], ['N', 'Pitting diameter', 'calc'],
+  ['O', 'Active external corrosion and scale height', 'calc'], ['P', 'Remarks by engineering', 'text'], ['Q', 'Recommendation by engineering', 'calc'], ['R', 'Landing area availability', 'calc']
+];
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sevBadge = s => `<span class="badge b-sev${s}">${s}</span>`;
+const calcBadge = l => l.calc ? '<span class="badge b-ok">Complete</span>' : '<span class="badge b-warn">Not yet run</span>';
+const statusBadge = x => x.confirmed ? '<span class="badge b-ok">Confirmed</span>' : '<span class="badge b-open">To confirm</span>';
+const allFindings = (lines) => lines.flatMap(l => l.findings.map(x => ({ ...x, _line: l })));
+
+/* ---------- navigation ---------- */
+function go(screen) {
+  $$('section.screen').forEach(s => s.classList.toggle('active', s.id === screen));
+  $$('.topbar nav button').forEach(b => b.setAttribute('aria-current', b.dataset.go === screen ? 'page' : 'false'));
+  ({ overview: renderOverview, review: renderReview, results: renderResults, output: renderOutput, consolidated: renderCV })[screen]();
+  window.scrollTo(0, 0);
+}
+$$('.topbar nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+
+/* ---------- overview ---------- */
+let ovFilter = null;
+
+function subsetLines() {
+  const sub = $('#ov-sub').value;
+  return LINES.filter(l => sub === 'all' || SUBSYSTEM[l.id] === sub);
+}
+
+function renderOverview() {
+  const lines = subsetLines();
+  const all = allFindings(lines);
+  $('#k-all').textContent = all.length;
+  $('#k-sev1').textContent = all.filter(x => x.sev === 1).length;
+  $('#k-sev2').textContent = all.filter(x => x.sev === 2).length;
+  $('#k-sev3').textContent = all.filter(x => x.sev === 3).length;
+  $('#k-repl').textContent = all.filter(x => x.replace === 'Yes').length;
+  $('#k-inc').textContent = lines.filter(l => !l.calc).length;
+
+  $('#ov-body').innerHTML = lines.map(l => {
+    const c = s => l.findings.filter(x => x.sev === s).length;
+    const cell = (s) => { const n = c(s); return `<td class="num sev-cell ${n ? 's' + s : 'zero'}">${n}</td>`; };
+    const repl = l.findings.filter(x => x.replace === 'Yes').length;
+    return `<tr class="clickable" data-line="${l.id}">
+      <td>${SUBSYSTEM[l.id]}</td><td><strong>${l.id}</strong></td>
+      <td class="num">${l.findings.length}</td>
+      ${cell(1)}${cell(2)}${cell(3)}
+      <td class="num ${repl ? 'flag-yes' : ''}">${repl}</td>
+      <td>${calcBadge(l)}</td></tr>`;
+  }).join('');
+  $$('#ov-body tr').forEach(tr => tr.addEventListener('click', () => openReview(tr.dataset.line, null)));
+  if (ovFilter) showOvList(ovFilter); else $('#ov-list').style.display = 'none';
+}
+
+function showOvList(kind) {
+  ovFilter = kind;
+  let items = allFindings(subsetLines());
+  const titles = { all: 'All findings', sev1: 'Severity 1 findings', sev2: 'Severity 2 findings', sev3: 'Severity 3 findings', repl: 'Findings with replacement required', inc: 'Lines not yet calculated' };
+  if (kind === 'sev1' || kind === 'sev2' || kind === 'sev3') items = items.filter(x => x.sev === +kind.slice(3));
+  if (kind === 'repl') items = items.filter(x => x.replace === 'Yes');
+  if (kind === 'inc') items = items.filter(x => !x._line.calc);
+  $('#ov-list-title').textContent = `${titles[kind]} (${items.length})`;
+  $('#ov-list-body').innerHTML = items.length
+    ? items.map(x => `<tr class="clickable" data-line="${x.line}">
+        <td>${SUBSYSTEM[x.line]}</td><td><strong>${x.line}</strong></td><td>${x.tml}</td><td>${x.code}</td>
+        <td>${sevBadge(x.sev)}</td><td class="${x.replace === 'Yes' ? 'flag-yes' : ''}">${x.replace}</td><td>${statusBadge(x)}</td></tr>`).join('')
+    : `<tr><td colspan="7" style="text-align:center;color:#5f6b7a;padding:18px">Nothing to show for this filter.</td></tr>`;
+  $$('#ov-list-body tr').forEach(tr => tr.addEventListener('click', () => openReview(tr.dataset.line, null)));
+  $('#ov-list').style.display = 'block';
+}
+$$('.kpi').forEach(b => b.addEventListener('click', () => showOvList(b.dataset.kpi)));
+$('#ov-list-close').addEventListener('click', () => { ovFilter = null; $('#ov-list').style.display = 'none'; });
+$('#ov-sub').addEventListener('change', renderOverview);
+
+/* ---------- piping inspection review ---------- */
+let currentLine = 'LN-101';
+
+function openReview(lineId) {
+  currentLine = lineId;
+  go('review');
+}
+
+function syncLine(l) {
+  l.reportOk = l.findings.length > 0 && l.findings.every(x => x.confirmed);
+  l.leOk = l.findings.length > 0 && l.findings.every(x => x.leConfirmed);
+}
+function renderReview() {
+  LINES.forEach(syncLine);
+  const sel = $('#rv-line');
+  if (!sel.options.length) sel.innerHTML = LINES.map(l => `<option value="${l.id}">${l.id}, ${SUBSYSTEM[l.id]}</option>`).join('');
+  sel.value = currentLine;
+  const line = LINES.find(l => l.id === currentLine);
+  const total = line.findings.length, conf = line.findings.filter(x => x.confirmed).length;
+
+  $('#rv-calc').innerHTML = `${calcBadge(line)} &nbsp; <span style="color:#5f6b7a">${conf} of ${total} confirmed</span>`;
+
+  const s1 = line.reportOk ? 'Done' : 'To do';
+  const s2 = line.leOk ? 'Done' : (line.reportOk ? 'To do, on LE Results' : 'Waiting for step 1');
+  if (line.pushed) {
+    $('#rv-msg').innerHTML = `<div class="msg ok">This line is in the Consolidated View. Its data stays there until a reload or re-run.</div>`;
+  } else if (!line.calc) {
+    $('#rv-msg').innerHTML = `<div class="msg warn">The calculation has not run for ${line.id} yet. ${total} finding(s) are loaded. Return to the <a href="#" id="rv-back">Overview</a> to check progress.</div>`;
+  } else {
+    $('#rv-msg').innerHTML = `<div class="msg ${line.reportOk && line.leOk ? 'ok' : ''}">Steps for this line: 1. Piping report: ${s1}. 2. LE results: ${s2}. 3. Push to Consolidated View (LE Output and Download): ${line.reportOk && line.leOk ? 'ready' : 'waiting'}.</div>`;
+  }
+  const back = $('#rv-back');
+  if (back) back.addEventListener('click', e => { e.preventDefault(); go('overview'); });
+
+  if (!line.calc) {
+    $('#rv-head').innerHTML = ''; $('#rv-body').innerHTML = '';
+    return;
+  }
+
+  $('#rv-head').innerHTML =
+    `<tr class="letters"><th class="stick-left" style="left:0"></th><th></th>${COLS.map(c => `<th>${c[0]}</th>`).join('')}</tr>` +
+    `<tr class="heads"><th class="num stick-left" style="left:0">#</th><th style="min-width:140px">Action</th>${COLS.map(c => `<th style="min-width:${['A','C','P','O','Q'].includes(c[0]) ? 170 : 120}px">${esc(c[1])}</th>`).join('')}</tr>`;
+
+  $('#rv-body').innerHTML = line.findings.map((x, i) => {
+    const cells = COLS.map(([L, , kind]) => {
+      const v = x.le[L];
+      if (kind === 'text') {
+        const p = x.photo[L];
+        const differs = p !== undefined && p !== v;
+        const note = p !== undefined ? `<span class="sub">Photo: ${esc(p)}</span>` : '';
+        return `<td class="${differs ? 'differs' : ''}">${esc(v)}${note}</td>`;
+      }
+      return `<td class="calc">${esc(v)}</td>`;
+    }).join('');
+    const action = x.confirmed
+      ? `${statusBadge(x)}<span class="sub">${esc(x.by)}<br>${esc(x.at)}</span>`
+      : `${statusBadge(x)}<br><button class="btn small" style="margin-top:6px" data-confirm="${i}">Confirm</button>`;
+    return `<tr><td class="num stick-left" style="left:0">${i + 1}</td><td style="min-width:140px">${action}</td>${cells}</tr>`;
+  }).join('');
+  $$('#rv-body button[data-confirm]').forEach(b => b.addEventListener('click', () => openDialog(line, +b.dataset.confirm)));
+}
+
+$('#rv-line').addEventListener('change', e => { currentLine = e.target.value; renderReview(); });
+$('#rv-reload').addEventListener('click', () => {
+  const line = LINES.find(l => l.id === currentLine);
+  line.findings.forEach(x => { x.confirmed = false; x.by = null; x.at = null; x.leConfirmed = false; x.leBy = null; x.leAt = null; });
+  const was = line.pushed; line.pushed = false; syncLine(line);
+  renderReview();
+  renderOutput();
+  $('#rv-msg').innerHTML = `<div class="msg alert">Data reloaded. Every finding on ${line.id} needs to be confirmed again.${was ? ' The line has been removed from the Consolidated View.' : ''}</div>`;
+});
+let pushTarget = null;
+function openPush(lineId) {
+  const line = LINES.find(l => l.id === lineId);
+  syncLine(line);
+  if (!(line.reportOk && line.leOk) || line.pushed) return;
+  pushTarget = lineId;
+  const conf = line.findings.filter(x => x.confirmed).length;
+  $('#push-line').textContent = `${line.id}, ${SUBSYSTEM[line.id]}`;
+  $('#push-s1').textContent = 'Confirmed';
+  $('#push-s2').textContent = 'Confirmed';
+  $('#push-count').textContent = `${conf} of ${line.findings.length} findings confirmed`;
+  $('#push-dlg').classList.add('open');
+}
+$('#push-cancel').addEventListener('click', () => $('#push-dlg').classList.remove('open'));
+$('#push-dlg').addEventListener('click', e => { if (e.target.id === 'push-dlg') $('#push-dlg').classList.remove('open'); });
+$('#push-ok').addEventListener('click', () => {
+  const line = LINES.find(l => l.id === pushTarget);
+  line.pushed = true;
+  $('#push-dlg').classList.remove('open');
+  renderOutput();
+  renderReview();
+});
+
+/* ---------- confirm dialog ---------- */
+let target = null;
+function openDialog(line, idx) {
+  const x = line.findings[idx];
+  target = { line, idx };
+  $('#dlg-line').textContent = line.id;
+  $('#dlg-tml').textContent = x.tml;
+  $('#dlg-code').textContent = x.code;
+  $('#dlg-crit').textContent = `${x.le.D} (severity ${x.sev})`;
+  $('#dlg-rec').textContent = x.le.Q;
+  $('#dlg-comment').value = '';
+  $('#dlg').classList.add('open');
+}
+function closeDialog() { $('#dlg').classList.remove('open'); target = null; }
+$('#dlg-cancel').addEventListener('click', closeDialog);
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') closeDialog(); });
+$('#dlg-ok').addEventListener('click', () => {
+  const x = target.line.findings[target.idx];
+  x.confirmed = true;
+  x.by = 'You';
+  x.at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  syncLine(target.line);
+  closeDialog();
+  if ($('#results').classList.contains('active')) renderResults(); else renderReview();
+});
+
+/* ---------- LE results ---------- */
+function renderResults() {
+  LINES.forEach(syncLine);
+  const sub = $('#res-sub').value, pri = $('#res-pri').value;
+  const groups = LINES
+    .filter(l => sub === 'all' || SUBSYSTEM[l.id] === sub)
+    .map(l => ({ l, rows: l.findings.map((x, idx) => ({ x, idx })).filter(r => r.x.confirmed && (pri === 'all' || r.x.le.D === pri)) }))
+    .filter(g => g.rows.length);
+  if (!groups.length) {
+    const anyApproved = LINES.some(l => l.findings.some(x => x.confirmed));
+    $('#res-body').innerHTML = `<div class="msg empty">${anyApproved ? 'No findings match these filters.' : 'No findings confirmed in piping yet. Confirm findings in the Piping Inspection Review first.'}</div>`;
+    return;
+  }
+  $('#res-body').innerHTML = groups.map(({ l, rows }) => {
+    const head = `
+      <tr class="letters"><th></th><th></th>${COLS.map(c => `<th>${c[0]}</th>`).join('')}</tr>
+      <tr class="heads"><th class="num">#</th><th style="min-width:150px">Status</th>${COLS.map(c => `<th>${esc(c[1])}</th>`).join('')}</tr>`;
+    const body = !l.calc
+      ? `<tr><td colspan="${COLS.length + 2}"><div class="msg warn" style="margin:0">The calculation has not run for ${l.id} yet, so these values are not final.</div></td></tr>`
+      : '';
+    const lines = rows.map(({ x, idx }, i) => {
+      const action = x.leConfirmed
+        ? `<span class="badge b-ok">LE confirmed</span><span class="sub">${esc(x.leBy)}<br>${esc(x.leAt)}</span>`
+        : `<span class="badge b-open">LE to confirm</span><br><button class="btn small" style="margin-top:6px" data-le-row="${l.id}|${idx}" ${l.pushed || !l.calc ? 'disabled' : ''}>Confirm LE</button>`;
+      return `<tr><td class="num">${i + 1}</td><td>${action}</td>${COLS.map(c => `<td>${esc(x.le[c[0]])}</td>`).join('')}</tr>`;
+    }).join('');
+    return `
+    <div class="bar" style="margin:18px 0 8px">
+      <h2 class="section-title" style="margin:0">${SUBSYSTEM[l.id]}, ${l.id}</h2>
+    </div>
+    <div class="table-wrap"><table class="grid">
+      <thead>${head}</thead>
+      <tbody>${body}${lines}</tbody>
+    </table></div>`;
+  }).join('');
+  $$('#res-body button[data-le-row]').forEach(b => b.addEventListener('click', () => {
+    const [lid, idx] = b.dataset.leRow.split('|');
+    const line = LINES.find(l => l.id === lid);
+    const x = line.findings[+idx];
+    x.leConfirmed = true;
+    x.leBy = 'You';
+    x.leAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    syncLine(line);
+    renderResults();
+  }));
+}
+$('#res-sub').addEventListener('change', renderResults);
+$('#res-pri').addEventListener('change', renderResults);
+
+/* ---------- output and download ---------- */
+function renderOutput() {
+  LINES.forEach(syncLine);
+  $('#out-body').innerHTML = LINES.map(l => {
+    const c = l.findings.filter(x => x.confirmed).length;
+    const n = l.findings.length;
+    const pushLabel = l.pushed ? 'Pushed to Consolidated View' : '3. Push to Consolidated View';
+    const pushDisabled = l.pushed || !(l.reportOk && l.leOk);
+    const rows = l.findings.map((x, idx) => ({ x, idx })).filter(r => r.x.confirmed);
+    const head = `
+      <tr class="letters"><th></th><th></th>${COLS.map(c => `<th>${c[0]}</th>`).join('')}</tr>
+      <tr class="heads"><th class="num">#</th><th style="min-width:150px">Status</th>${COLS.map(c => `<th>${esc(c[1])}</th>`).join('')}</tr>`;
+    const body = !l.calc
+      ? `<tr><td colspan="${COLS.length + 2}"><div class="msg warn" style="margin:0">The calculation has not run for ${l.id} yet, so these values are not final.</div></td></tr>`
+      : (rows.length ? '' : `<tr><td colspan="${COLS.length + 2}"><div class="msg empty" style="margin:0">No findings confirmed in piping yet for ${l.id}.</div></td></tr>`);
+    const lines = rows.map(({ x }, i) => {
+      const action = x.leConfirmed
+        ? `<span class="badge b-ok">LE confirmed</span><span class="sub">${esc(x.leBy)}<br>${esc(x.leAt)}</span>`
+        : `<span class="badge b-open">LE to confirm</span>`;
+      return `<tr><td class="num">${i + 1}</td><td>${action}</td>${COLS.map(c => `<td>${esc(x.le[c[0]])}</td>`).join('')}</tr>`;
+    }).join('');
+    return `
+    <div class="bar" style="margin:18px 0 8px">
+      <h2 class="section-title" style="margin:0">${SUBSYSTEM[l.id]}, ${l.id}</h2>
+      <span class="sub" style="margin-left:10px">${c} of ${n} confirmed</span>
+      <button class="btn small" data-dl="${l.id}" style="margin-left:12px" ${n ? '' : 'disabled'}>Download</button>
+      <button class="btn small primary" data-push="${l.id}" style="margin-left:6px" ${pushDisabled ? 'disabled' : ''}>${pushLabel}</button>
+    </div>
+    <div class="table-wrap"><table class="grid">
+      <thead>${head}</thead>
+      <tbody>${body}${lines}</tbody>
+    </table></div>`;
+  }).join('');
+  $$('#out-body button[data-push]').forEach(b => b.addEventListener('click', () => openPush(b.dataset.push)));
+  $$('#out-body button[data-dl]').forEach(b => b.addEventListener('click', () => {
+    $('#out-msg').textContent = `${b.dataset.dl}: one Excel file with 18 columns (A to R) and one row per anomaly is ready. This preview does not create the file.`;
+  }));
+}
+
+/* ---------- consolidated view ---------- */
+let cvTab = 'tml';
+const CV_HEAD = {
+  tml: ['Line', 'Subsystem', ...COLS.map(c => c[1])],
+  piping: ['Line', 'Subsystem', 'Straight spool number', 'Anomalies on spool'],
+  valves: ['Line', 'Subsystem', 'Valve tag', 'Note']
+};
+
+$$('.tabs [data-cv]').forEach(b => b.addEventListener('click', () => {
+  cvTab = b.dataset.cv;
+  $$('.tabs [data-cv]').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+  renderCV();
+}));
+
+function renderCV() {
+  const pushed = LINES.filter(l => l.pushed);
+  const lineSel = $('#cv-line');
+  const current = lineSel.value;
+  lineSel.innerHTML = '<option value="all">All lines</option>' + pushed.map(l => `<option value="${l.id}">${l.id}</option>`).join('');
+  if ([...lineSel.options].some(o => o.value === current)) lineSel.value = current;
+
+  $('#cv-head').innerHTML = `<tr>${CV_HEAD[cvTab].map(h => `<th>${esc(h)}</th>`).join('')}</tr>`;
+
+  if (!pushed.length) {
+    $('#cv-body').innerHTML = '';
+    $('#cv-empty').style.display = 'block';
+    $('#cv-count').textContent = '0 rows';
+    return;
+  }
+  $('#cv-empty').style.display = 'none';
+
+  const sub = $('#cv-sub').value, ln = lineSel.value;
+  const rows = [];
+  pushed.forEach(l => {
+    if (sub !== 'all' && SUBSYSTEM[l.id] !== sub) return;
+    if (ln !== 'all' && l.id !== ln) return;
+    if (cvTab === 'tml') l.findings.forEach(x => rows.push(`<tr><td>${l.id}</td><td>${SUBSYSTEM[l.id]}</td>${COLS.map(c => `<td style="min-width:${['P','O','Q'].includes(c[0]) ? 260 : 110}px">${esc(x.le[c[0]])}</td>`).join('')}</tr>`));
+    if (cvTab === 'piping') {
+      const groups = {};
+      l.findings.forEach(x => { groups[x.le.A] = (groups[x.le.A] || 0) + 1; });
+      Object.entries(groups).forEach(([spool, n]) => rows.push(`<tr><td>${l.id}</td><td>${SUBSYSTEM[l.id]}</td><td>${esc(spool)}</td><td class="num">${n}</td></tr>`));
+    }
+    if (cvTab === 'valves') rows.push(`<tr><td colspan="4" style="color:#5f6b7a">No valve rows in the sample data.</td></tr>`);
+  });
+  $('#cv-count').textContent = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
+  $('#cv-body').innerHTML = rows.length ? rows.join('') : `<tr><td colspan="${CV_HEAD[cvTab].length}" style="text-align:center;color:#5f6b7a;padding:18px">No rows for these filters.</td></tr>`;
+}
+['cv-sub', 'cv-line'].forEach(id => $('#' + id).addEventListener('change', renderCV));
+
+/* ---------- start ---------- */
+renderOverview();
+</script>
+</body>
+</html>
